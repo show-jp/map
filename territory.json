@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-16 15:56",
-  "note": "12/15(1日目)バトル終了時点：4チームとも拠点+2マス占領",
+  "updatedAt": "2026-12-17 01:04",
+  "note": "",
   "owners": {
     "A0": "sun",
     "A1": "sun",
@@ -13,6 +13,18 @@
     "J1": "wind",
     "J9": "water",
     "I9": "water",
-    "J8": "water"
-  }
+    "J8": "water",
+    "A2": "sun",
+    "B1": "sun",
+    "C0": "sun",
+    "A7": "bay",
+    "B8": "bay",
+    "C9": "bay",
+    "H0": "wind",
+    "J2": "wind",
+    "H9": "water",
+    "I8": "water",
+    "J7": "water"
+  },
+  "missionCoords": []
 }
