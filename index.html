@@ -17,6 +17,8 @@
       --water-text: #ffffff;
       --neutral-bg: #e2e8f0;
       --neutral-text: #1e293b;
+      --locked-bg: #1e293b;
+      --locked-text: #475569;
     }
 
     body {
@@ -124,7 +126,7 @@
       color: var(--neutral-text);
       border-radius: 4px;
       cursor: pointer;
-      transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;
+      transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s, background-color 0.2s, color 0.2s;
       padding: 2px;
       text-align: center;
     }
@@ -160,34 +162,27 @@
     }
 
     .cell-coord {
-      font-size: 0.65rem;
-      opacity: 0.75;
-      line-height: 1;
-    }
-
-    .cell-lv {
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 800;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
-    .cell-type {
-      font-size: 0.6rem;
-      line-height: 1;
-      opacity: 0.9;
+    .cell-sub {
+      font-size: 0.65rem;
+      opacity: 0.8;
+      line-height: 1.1;
+      margin-top: 2px;
     }
 
-    /* 今後解放される領地（未解放）の視覚表現 */
-    .cell.locked {
-      opacity: 0.32;
-      filter: grayscale(65%);
-    }
-
-    /* 次フェーズで新たに解放される対象マスを強調 */
+    /* 未解放（B2, C1など）をかなりグレーアウトして目立たなくする */
+    .cell.locked,
     .cell.next-unlock {
-      opacity: 0.85;
-      filter: none;
-      box-shadow: inset 0 0 0 2px #38bdf8;
+      background: var(--locked-bg);
+      color: var(--locked-text);
+      opacity: 0.35;
+      filter: grayscale(100%);
+      border-color: transparent;
+      box-shadow: none;
     }
 
     .info-panel {
@@ -257,25 +252,24 @@
     <div class="legend-item"><span class="legend-dot" style="background:var(--wind-bg)"></span>風</div>
     <div class="legend-item"><span class="legend-dot" style="background:var(--water-bg)"></span>水</div>
     <div class="legend-item"><span class="legend-dot" style="background:var(--neutral-bg)"></span>未占領</div>
-    <div class="legend-item"><span class="legend-dot" style="border:2px solid #38bdf8; box-sizing:border-box;"></span>次の解放対象</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--locked-bg); border:1px solid #475569; box-sizing:border-box;"></span>未解放</div>
   </div>
 
   <script>
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
     // S4 開始日時: 12/15 0:05（1日目）
-    // 12/16 = 2日目（現在）, 12/17 20:00〜 = 3日目
     const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
 
     // 解放スケジュール（dayNumber: 1 = 12/15, 2 = 12/16, 3 = 12/17 ...）
     const UNLOCK_PHASES = [
       { dayNumber: 1,    maxLv: 2,  nextLv: 3,  labelSuffix: '初期〜Lv.2' },
-      { dayNumber: 2,    maxLv: 3,  nextLv: 4,  labelSuffix: '〜Lv.3 (監視塔)' },
-      { dayNumber: 3,    maxLv: 4,  nextLv: 7,  labelSuffix: '〜Lv.4 (監視塔)' },
-      { dayNumber: 4,    maxLv: 7,  nextLv: 8,  labelSuffix: '〜Lv.7 (キャンプ)' },
-      { dayNumber: 5,    maxLv: 8,  nextLv: 11, labelSuffix: '〜Lv.8 (砲塁)' },
-      { dayNumber: 8,    maxLv: 11, nextLv: 14, labelSuffix: '〜Lv.11 (砲塁)' },
-      { dayNumber: 12,   maxLv: 14, nextLv: 15, labelSuffix: '〜Lv.14 (要塞)' },
+      { dayNumber: 2,    maxLv: 3,  nextLv: 4,  labelSuffix: '〜Lv.3' },
+      { dayNumber: 3,    maxLv: 4,  nextLv: 7,  labelSuffix: '〜Lv.4' },
+      { dayNumber: 4,    maxLv: 7,  nextLv: 8,  labelSuffix: '〜Lv.7' },
+      { dayNumber: 5,    maxLv: 8,  nextLv: 11, labelSuffix: '〜Lv.8' },
+      { dayNumber: 8,    maxLv: 11, nextLv: 14, labelSuffix: '〜Lv.11' },
+      { dayNumber: 12,   maxLv: 14, nextLv: 15, labelSuffix: '〜Lv.14' },
       { dayNumber: null, maxLv: 15, nextLv: null, labelSuffix: '全開放 (〜Lv.15)' }
     ];
 
@@ -321,28 +315,48 @@
       return `${month}/${day} (${phase.dayNumber}日目): ${phase.labelSuffix}`;
     }
 
+    function getCurrentDayNumber() {
+      const now = new Date();
+      const startMidnight = new Date(SEASON_START.getFullYear(), SEASON_START.getMonth(), SEASON_START.getDate());
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((todayMidnight - startMidnight) / (1000 * 60 * 60 * 24)) + 1;
+      return Math.max(1, diffDays);
+    }
+
+    function getDefaultPhaseIndex() {
+      const currentDay = getCurrentDayNumber();
+      let bestIdx = 0;
+      UNLOCK_PHASES.forEach((phase, idx) => {
+        if (phase.dayNumber !== null && phase.dayNumber <= currentDay) {
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
     function initUnlockFilter() {
       const select = document.getElementById('unlock-filter');
+      const defaultIdx = getDefaultPhaseIndex();
       select.innerHTML = '';
       UNLOCK_PHASES.forEach((phase, idx) => {
         const opt = document.createElement('option');
         opt.value = String(idx);
         opt.textContent = formatPhaseLabel(phase);
-        if (phase.dayNumber === 2) opt.selected = true;
+        if (idx === defaultIdx) opt.selected = true;
         select.appendChild(opt);
       });
     }
 
     function getFacilityInfo(coord, lv) {
-      if (coord === 'A0') return { name: 'サン・アイランド', short: 'サン', tier: 'hq' };
-      if (coord === 'A9') return { name: '錆びた湾岸', short: '湾', tier: 'hq' };
-      if (coord === 'J0') return { name: 'ウィンドレスト港', short: '風', tier: 'hq' };
-      if (coord === 'J9') return { name: '水の都', short: '水', tier: 'hq' };
-      if (lv === 15) return { name: 'バレータウン', short: 'バレー', tier: 'valley' };
-      if (lv <= 4)  return { name: `監視塔${coord}`, short: '監視塔', tier: 'watchtower' };
-      if (lv <= 7)  return { name: `キャンプ${coord}`, short: 'キャンプ', tier: 'camp' };
-      if (lv <= 11) return { name: `砲塁${coord}`, short: '砲塁', tier: 'bastion' };
-      return { name: `要塞${coord}`, short: '要塞', tier: 'fortress' };
+      if (coord === 'A0') return { name: 'サン・アイランド', badge: 'サン', tier: 'hq' };
+      if (coord === 'A9') return { name: '錆びた湾岸', badge: '湾', tier: 'hq' };
+      if (coord === 'J0') return { name: 'ウィンドレスト港', badge: '風', tier: 'hq' };
+      if (coord === 'J9') return { name: '水の都', badge: '水', tier: 'hq' };
+      if (lv === 15) return { name: 'バレータウン', badge: 'バレータウン', tier: 'valley' };
+      if (lv <= 4)  return { name: `監視塔${coord}`, badge: '', tier: 'watchtower' };
+      if (lv <= 7)  return { name: `キャンプ${coord}`, badge: '', tier: 'camp' };
+      if (lv <= 11) return { name: `砲塁${coord}`, badge: '', tier: 'bastion' };
+      return { name: `要塞${coord}`, badge: '', tier: 'fortress' };
     }
 
     function calcDistanceToValley(r, c) {
@@ -393,14 +407,17 @@
           if (lv === 15) {
             cell.classList.add('cell-valley');
             cell.innerHTML = `
-              <div class="cell-lv">Lv.15</div>
-              <div class="cell-type">バレータウン</div>
+              <div class="cell-coord">バレータウン</div>
+              <div class="cell-sub">E4〜F5</div>
+            `;
+          } else if (facility.tier === 'hq') {
+            cell.innerHTML = `
+              <div class="cell-coord">${coord}</div>
+              <div class="cell-sub">${facility.badge}</div>
             `;
           } else {
             cell.innerHTML = `
               <div class="cell-coord">${coord}</div>
-              <div class="cell-lv">${facility.tier === 'hq' ? facility.short : lv}</div>
-              <div class="cell-type">${facility.tier === 'hq' ? '本拠地' : facility.short}</div>
             `;
           }
 
@@ -417,7 +434,7 @@
             }
 
             document.getElementById('info-panel').innerHTML = `
-              <strong>${facility.name}</strong>（座標: ${lv === 15 ? 'E4〜F5' : coord}）<br>
+              <strong>${facility.name}</strong>（座標: ${lv === 15 ? 'E4〜F5' : coord}・Lv.${lv}）<br>
               占領勢力: <strong>${FACTION_LABELS[owner]}</strong> ｜ 
               状態: <strong>${unlockState}</strong> ｜ 
               バレータウン距離: <strong>${distance}</strong>
