@@ -164,14 +164,15 @@
     .cell-coord {
       font-size: 0.95rem;
       font-weight: 800;
-      line-height: 1.15;
+      line-height: 1.1;
     }
 
-    .cell-sub {
-      font-size: 0.65rem;
-      opacity: 0.8;
-      line-height: 1.1;
-      margin-top: 2px;
+    .cell-lv {
+      font-size: 0.68rem;
+      font-weight: 700;
+      opacity: 0.85;
+      line-height: 1.15;
+      margin-top: 1px;
     }
 
     /* 未解放（B2, C1など）をかなりグレーアウトして目立たなくする */
@@ -243,7 +244,7 @@
   </div>
 
   <div id="info-panel" class="info-panel">
-    マスをタップすると <strong>座標・施設名・占領状況・解放状況・バレータウンまでの距離</strong> を表示します。
+    マスをタップすると <strong>番地・Lv・占領状況・解放状況・バレータウンまでの距離</strong> を表示します。
   </div>
 
   <div class="legend">
@@ -347,16 +348,13 @@
       });
     }
 
-    function getFacilityInfo(coord, lv) {
-      if (coord === 'A0') return { name: 'サン・アイランド', badge: 'サン', tier: 'hq' };
-      if (coord === 'A9') return { name: '錆びた湾岸', badge: '湾', tier: 'hq' };
-      if (coord === 'J0') return { name: 'ウィンドレスト港', badge: '風', tier: 'hq' };
-      if (coord === 'J9') return { name: '水の都', badge: '水', tier: 'hq' };
-      if (lv === 15) return { name: 'バレータウン', badge: 'バレータウン', tier: 'valley' };
-      if (lv <= 4)  return { name: `監視塔${coord}`, badge: '', tier: 'watchtower' };
-      if (lv <= 7)  return { name: `キャンプ${coord}`, badge: '', tier: 'camp' };
-      if (lv <= 11) return { name: `砲塁${coord}`, badge: '', tier: 'bastion' };
-      return { name: `要塞${coord}`, badge: '', tier: 'fortress' };
+    function getLabelName(coord, lv) {
+      if (coord === 'A0') return 'サン本拠';
+      if (coord === 'A9') return '湾本拠';
+      if (coord === 'J0') return '風本拠';
+      if (coord === 'J9') return '水本拠';
+      if (lv === 15) return 'バレータウン';
+      return coord;
     }
 
     function calcDistanceToValley(r, c) {
@@ -397,7 +395,7 @@
           const lv = LEVEL_MATRIX[r][c];
           const key = lv === 15 ? 'E4' : coord;
           const owner = currentOwners[key] || 'neutral';
-          const facility = getFacilityInfo(coord, lv);
+          const labelName = getLabelName(coord, lv);
           const distance = lv === 15 ? '0.00' : calcDistanceToValley(r, c);
 
           const cell = document.createElement('div');
@@ -408,16 +406,12 @@
             cell.classList.add('cell-valley');
             cell.innerHTML = `
               <div class="cell-coord">バレータウン</div>
-              <div class="cell-sub">E4〜F5</div>
-            `;
-          } else if (facility.tier === 'hq') {
-            cell.innerHTML = `
-              <div class="cell-coord">${coord}</div>
-              <div class="cell-sub">${facility.badge}</div>
+              <div class="cell-lv">E4〜F5 / Lv.15</div>
             `;
           } else {
             cell.innerHTML = `
               <div class="cell-coord">${coord}</div>
+              <div class="cell-lv">Lv.${lv}</div>
             `;
           }
 
@@ -434,7 +428,7 @@
             }
 
             document.getElementById('info-panel').innerHTML = `
-              <strong>${facility.name}</strong>（座標: ${lv === 15 ? 'E4〜F5' : coord}・Lv.${lv}）<br>
+              <strong>${labelName}</strong>（番地: ${lv === 15 ? 'E4〜F5' : coord}・Lv.${lv}）<br>
               占領勢力: <strong>${FACTION_LABELS[owner]}</strong> ｜ 
               状態: <strong>${unlockState}</strong> ｜ 
               バレータウン距離: <strong>${distance}</strong>
