@@ -70,7 +70,6 @@
       text-align: left;
     }
 
-    /* 塗り分けブラシ選択 */
     .palette {
       display: flex;
       flex-wrap: wrap;
@@ -161,63 +160,66 @@
     .cell-lv    { font-size: 1rem; font-weight: 800; line-height: 1.2; }
     .cell-type  { font-size: 0.6rem; line-height: 1; opacity: 0.9; }
 
-    /* エクスポート操作パネル */
-    .export-panel {
+    .save-panel {
       margin-top: 14px;
       width: 100%;
       max-width: 580px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 8px;
-      padding: 12px;
+      padding: 14px;
       box-sizing: border-box;
     }
 
-    .note-input {
+    .field-label {
+      display: block;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .text-input {
       width: 100%;
       box-sizing: border-box;
-      padding: 8px;
+      padding: 8px 10px;
       border-radius: 6px;
       border: 1px solid #475569;
       background: #0f172a;
       color: #f8fafc;
       font-size: 0.85rem;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .action-btn {
-      padding: 8px 14px;
+    .save-btn {
+      width: 100%;
+      padding: 12px;
       border-radius: 6px;
       border: none;
-      background: #2563eb;
+      background: #16a34a;
       color: #fff;
       font-weight: bold;
-      font-size: 0.85rem;
+      font-size: 1rem;
       cursor: pointer;
     }
 
-    .action-btn.secondary {
-      background: #475569;
+    .save-btn:hover {
+      background: #15803d;
     }
 
-    textarea {
-      width: 100%;
-      height: 130px;
-      box-sizing: border-box;
-      background: #0f172a;
-      color: #93c5fd;
-      border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 8px;
-      font-family: monospace;
-      font-size: 0.8rem;
+    .save-btn:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: #38bdf8;
+    }
+
+    .status-msg.error {
+      color: #f87171;
     }
   </style>
 </head>
@@ -229,7 +231,7 @@
       <a href="index.html" class="back-link">閲覧ページへ戻る</a>
     </div>
     <div class="guide">
-      ① 上の勢力ボタンを選ぶ → ② マスをタップして色を塗る → ③ 下の「JSONをコピー」または「ダウンロード」で <code>territory.json</code> を更新します。
+      ① 勢力ボタンを選ぶ → ② マスをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで全員の画面に反映されます。
     </div>
     <div class="palette">
       <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
@@ -244,17 +246,23 @@
     <div id="board" class="grid-board"></div>
   </div>
 
-  <div class="export-panel">
-    <input type="text" id="note-input" class="note-input" placeholder="更新メモ（例：12/17 3日目バトル終了後）">
-    <div class="btn-row">
-      <button class="action-btn" onclick="copyJson()">JSONをコピー</button>
-      <button class="action-btn secondary" onclick="downloadJson()">territory.json をダウンロード</button>
-      <button class="action-btn secondary" onclick="resetToDay1()">1日目終了状態に戻す</button>
-    </div>
-    <textarea id="json-output" readonly></textarea>
+  <div class="save-panel">
+    <label class="field-label" for="note-input">更新メモ（任意）</label>
+    <input type="text" id="note-input" class="text-input" placeholder="例：12/17 3日目バトル終了後">
+
+    <button id="save-btn" class="save-btn" onclick="saveToGitHub()">保存してマップを更新</button>
+    <div id="status-msg" class="status-msg"></div>
   </div>
 
   <script>
+    const GITHUB_OWNER = 'show-jp';
+    const GITHUB_REPO = 'map';
+    const WORKFLOW_FILE = 'update-territory.yml';
+
+    // ★ここに新しく発行したトークン（github_pat_...）を貼り付けてください
+    // ※このチャット上には絶対に貼らないでください
+    const DEFAULT_TOKEN = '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';
+
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
     const LEVEL_MATRIX = [
@@ -350,7 +358,6 @@
               owners[key] = currentBrush;
             }
             renderBoard();
-            updateJsonOutput();
           });
 
           board.appendChild(cell);
@@ -358,48 +365,58 @@
       }
     }
 
-    function getFormattedNow() {
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    }
+    async function saveToGitHub() {
+      const btn = document.getElementById('save-btn');
+      const statusEl = document.getElementById('status-msg');
+      const note = document.getElementById('note-input').value.trim();
 
-    function updateJsonOutput() {
-      const payload = {
-        updatedAt: getFormattedNow(),
-        note: document.getElementById('note-input').value.trim(),
-        owners: owners
-      };
-      document.getElementById('json-output').value = JSON.stringify(payload, null, 2);
-    }
+      statusEl.classList.remove('error');
 
-    function copyJson() {
-      updateJsonOutput();
-      const textarea = document.getElementById('json-output');
-      textarea.select();
-      navigator.clipboard.writeText(textarea.value);
-      alert('JSONをクリップボードにコピーしました。GitHubの territory.json に貼り付けて保存してください。');
-    }
+      if (!DEFAULT_TOKEN) {
+        statusEl.classList.add('error');
+        statusEl.textContent = 'コード内の DEFAULT_TOKEN に更新用キーを設定してください。';
+        return;
+      }
 
-    function downloadJson() {
-      updateJsonOutput();
-      const blob = new Blob([document.getElementById('json-output').value], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'territory.json';
-      a.click();
-      URL.revokeObjectURL(url);
-    }
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+      statusEl.textContent = 'GitHubへ更新リクエストを送信しています...';
 
-    function resetToDay1() {
-      owners = { ...DAY1_OWNERS };
-      document.getElementById('note-input').value = '12/15(1日目)バトル終了時点：4チームとも拠点+2マス占領';
-      renderBoard();
-      updateJsonOutput();
-    }
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
+          {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${DEFAULT_TOKEN}`,
+              'X-GitHub-Api-Version': '2022-11-28',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              ref: 'main',
+              inputs: {
+                note: note,
+                owners_json: JSON.stringify(owners)
+              }
+            })
+          }
+        );
 
-    document.getElementById('note-input').addEventListener('input', updateJsonOutput);
+        if (res.status === 204) {
+          statusEl.textContent = '更新リクエストを受け付けました！約30〜60秒後に閲覧ページ（index.html）へ自動反映されます。';
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `HTTP ${res.status}`);
+        }
+      } catch (e) {
+        statusEl.classList.add('error');
+        statusEl.textContent = `保存に失敗しました: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '保存してマップを更新';
+      }
+    }
 
     async function init() {
       try {
@@ -413,7 +430,6 @@
         owners = { ...DAY1_OWNERS };
       }
       renderBoard();
-      updateJsonOutput();
     }
 
     init();
