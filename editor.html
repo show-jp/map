@@ -184,14 +184,15 @@
     .cell-coord {
       font-size: 0.95rem;
       font-weight: 800;
-      line-height: 1.15;
+      line-height: 1.1;
     }
 
-    .cell-sub {
-      font-size: 0.65rem;
-      opacity: 0.8;
-      line-height: 1.1;
-      margin-top: 2px;
+    .cell-lv {
+      font-size: 0.68rem;
+      font-weight: 700;
+      opacity: 0.85;
+      line-height: 1.15;
+      margin-top: 1px;
     }
 
     /* 未解放マスをかなりグレーアウトして目立たなくする（バレータウンは除外） */
@@ -401,14 +402,6 @@
       });
     }
 
-    function getFacilityBadge(coord, lv) {
-      if (coord === 'A0') return { badge: 'サン', tier: 'hq' };
-      if (coord === 'A9') return { badge: '湾',   tier: 'hq' };
-      if (coord === 'J0') return { badge: '風',   tier: 'hq' };
-      if (coord === 'J9') return { badge: '水',   tier: 'hq' };
-      return { badge: '', tier: 'normal' };
-    }
-
     function renderBoard() {
       const board = document.getElementById('board');
       board.innerHTML = '';
@@ -447,13 +440,13 @@
             cell.classList.add('cell-valley');
             cell.innerHTML = `
               <div class="cell-coord">バレータウン</div>
-              <div class="cell-sub">E4〜F5</div>
+              <div class="cell-lv">E4〜F5 / Lv.15</div>
             `;
           } else {
-            const info = getFacilityBadge(coord, lv);
-            cell.innerHTML = info.tier === 'hq'
-              ? `<div class="cell-coord">${coord}</div><div class="cell-sub">${info.badge}</div>`
-              : `<div class="cell-coord">${coord}</div>`;
+            cell.innerHTML = `
+              <div class="cell-coord">${coord}</div>
+              <div class="cell-lv">Lv.${lv}</div>
+            `;
           }
 
           cell.addEventListener('click', () => {
