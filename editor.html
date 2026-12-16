@@ -72,6 +72,22 @@
       text-align: left;
     }
 
+    .mission-bar {
+      display: none;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+    }
+
+    .mission-bar.active {
+      display: block;
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -118,6 +134,7 @@
     .brush-wind    { background: var(--wind-bg);    color: var(--wind-text); }
     .brush-water   { background: var(--water-bg);   color: var(--water-text); }
     .brush-neutral { background: var(--neutral-bg); color: var(--neutral-text); }
+    .brush-mission { background: #991b1b;           color: #fef2f2; }
 
     .map-wrapper {
       overflow-x: auto;
@@ -205,6 +222,13 @@
       box-shadow: none;
     }
 
+    /* シンプルな任務地目印 */
+    .cell.mission-target {
+      outline: 2px solid #ef4444;
+      outline-offset: -2px;
+      z-index: 6;
+    }
+
     .save-panel {
       margin-top: 14px;
       width: 100%;
@@ -276,17 +300,19 @@
       <a href="index.html" class="back-link">閲覧ページへ戻る</a>
     </div>
     <div class="guide">
-      ① 勢力ボタンを選ぶ → ② マスやバレータウンをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで反映されます（初回のみ更新用キーを入力）。
+      ① モード（勢力／未占領／任務地）を選ぶ → ② マスやバレータウンをタップ（または任務地欄へ入力） → ③ <strong>「保存してマップを更新」</strong>を押すだけで反映されます（初回のみ更新用キーを入力）。
     </div>
+    <div id="mission-bar" class="mission-bar"></div>
     <div class="controls">
       <select id="unlock-filter" onchange="applyUnlockFilter()"></select>
     </div>
     <div class="palette">
-      <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
-      <button class="brush-btn brush-bay" data-owner="bay" onclick="selectBrush('bay')">湾</button>
-      <button class="brush-btn brush-wind" data-owner="wind" onclick="selectBrush('wind')">風</button>
-      <button class="brush-btn brush-water" data-owner="water" onclick="selectBrush('water')">水</button>
-      <button class="brush-btn brush-neutral" data-owner="neutral" onclick="selectBrush('neutral')">未占領（消去）</button>
+      <button class="brush-btn brush-sun active" data-mode="sun" onclick="selectMode('sun')">サン</button>
+      <button class="brush-btn brush-bay" data-mode="bay" onclick="selectMode('bay')">湾</button>
+      <button class="brush-btn brush-wind" data-mode="wind" onclick="selectMode('wind')">風</button>
+      <button class="brush-btn brush-water" data-mode="water" onclick="selectMode('water')">水</button>
+      <button class="brush-btn brush-neutral" data-mode="neutral" onclick="selectMode('neutral')">未占領（消去）</button>
+      <button class="brush-btn brush-mission" data-mode="mission" onclick="selectMode('mission')">任務地</button>
     </div>
   </header>
 
@@ -295,6 +321,9 @@
   </div>
 
   <div class="save-panel">
+    <label class="field-label" for="mission-input">本日の任務地（例：C6, F0, G7, J5 ／ バレー解放後は E4）</label>
+    <input type="text" id="mission-input" class="text-input" placeholder="例：C6, F0, G7, J5" oninput="handleMissionInputChange()">
+
     <label class="field-label" for="note-input">更新メモ（任意）</label>
     <input type="text" id="note-input" class="text-input" placeholder="例：12/17 3日目バトル終了後">
 
@@ -315,6 +344,9 @@
 
     // S4 開始日時: 2026-12-15 0:05（1日目）
     const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
+
+    // バレータウン解放日数（35日目＝1/18頃：解放後はバレータウンのみ任務対象）
+    const VALLEY_UNLOCK_DAY = 35;
 
     // 解放スケジュール（dayNumber: 1 = 12/15, 3 = 12/17 ...）
     const UNLOCK_PHASES = [
@@ -352,7 +384,47 @@
     };
 
     let owners = { ...DAY1_OWNERS };
-    let currentBrush = 'sun';
+    let missionCoords = [];
+    let currentMode = 'sun';
+
+    function normalizeMissionKey(raw) {
+      const upper = String(raw || '').trim().toUpperCase();
+      if (!upper) return '';
+      if (upper === 'E4' || upper === 'E5' || upper === 'F4' || upper === 'F5' || upper === 'バレータウン') {
+        return 'E4';
+      }
+      if (/^[A-J][0-9]$/.test(upper)) {
+        return upper;
+      }
+      return '';
+    }
+
+    function parseMissionText(text) {
+      const parts = String(text || '').split(/[,、\s/]+/);
+      const seen = new Set();
+      const result = [];
+      parts.forEach(p => {
+        const key = normalizeMissionKey(p);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          result.push(key);
+        }
+      });
+      return result;
+    }
+
+    function syncMissionInput() {
+      const input = document.getElementById('mission-input');
+      if (input) {
+        input.value = missionCoords.join(', ');
+      }
+    }
+
+    function handleMissionInputChange() {
+      const input = document.getElementById('mission-input');
+      missionCoords = parseMissionText(input.value);
+      renderBoard(false);
+    }
 
     function getCurrentDayNumber() {
       const now = new Date();
@@ -360,6 +432,27 @@
       const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const diffDays = Math.floor((todayMidnight - startMidnight) / (1000 * 60 * 60 * 24)) + 1;
       return Math.max(1, diffDays);
+    }
+
+    function getActiveMissionTargets() {
+      const currentDay = getCurrentDayNumber();
+      if (currentDay >= VALLEY_UNLOCK_DAY) {
+        return ['E4'];
+      }
+      return Array.isArray(missionCoords) ? missionCoords : [];
+    }
+
+    function renderMissionBar() {
+      const bar = document.getElementById('mission-bar');
+      const targets = getActiveMissionTargets();
+      if (targets.length === 0) {
+        bar.classList.remove('active');
+        bar.textContent = '';
+        return;
+      }
+      const displayTargets = targets.map(coord => coord === 'E4' ? 'バレータウン（E4〜F5）' : coord);
+      bar.textContent = `設定中の任務地: ${displayTargets.join(', ')}`;
+      bar.classList.add('active');
     }
 
     function getDefaultPhaseIndex() {
@@ -386,16 +479,31 @@
       });
     }
 
-    function selectBrush(owner) {
-      currentBrush = owner;
+    function selectMode(mode) {
+      currentMode = mode;
       document.querySelectorAll('.brush-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.owner === owner);
+        btn.classList.toggle('active', btn.dataset.mode === mode);
       });
     }
 
-    function renderBoard() {
+    function toggleMissionCoord(key) {
+      const idx = missionCoords.indexOf(key);
+      if (idx >= 0) {
+        missionCoords.splice(idx, 1);
+      } else {
+        missionCoords.push(key);
+      }
+      syncMissionInput();
+    }
+
+    function renderBoard(shouldSyncInput = true) {
       const board = document.getElementById('board');
       board.innerHTML = '';
+      if (shouldSyncInput) {
+        syncMissionInput();
+      }
+      renderMissionBar();
+      const missionSet = new Set(getActiveMissionTargets());
 
       const corner = document.createElement('div');
       corner.className = 'header-cell';
@@ -423,9 +531,13 @@
           const lv = LEVEL_MATRIX[r][c];
           const key = lv === 15 ? 'E4' : coord;
           const owner = owners[key] || 'neutral';
+          const isMission = missionSet.has(key);
           const cell = document.createElement('div');
           cell.className = `cell owner-${owner}`;
           cell.dataset.lv = lv;
+          if (isMission) {
+            cell.classList.add('mission-target');
+          }
 
           if (lv === 15) {
             cell.classList.add('cell-valley');
@@ -441,10 +553,12 @@
           }
 
           cell.addEventListener('click', () => {
-            if (currentBrush === 'neutral') {
+            if (currentMode === 'mission') {
+              toggleMissionCoord(key);
+            } else if (currentMode === 'neutral') {
               delete owners[key];
             } else {
-              owners[key] = currentBrush;
+              owners[key] = currentMode;
             }
             renderBoard();
           });
@@ -472,6 +586,7 @@
       const statusEl = document.getElementById('status-msg');
       const token = document.getElementById('token-input').value.trim();
       const note = document.getElementById('note-input').value.trim();
+      missionCoords = parseMissionText(document.getElementById('mission-input').value);
 
       statusEl.classList.remove('error');
 
@@ -501,7 +616,8 @@
               ref: 'main',
               inputs: {
                 note: note,
-                owners_json: JSON.stringify(owners)
+                owners_json: JSON.stringify(owners),
+                mission_coords: JSON.stringify(missionCoords)
               }
             })
           }
@@ -535,10 +651,12 @@
         if (res.ok) {
           const data = await res.json();
           owners = data.owners || { ...DAY1_OWNERS };
+          missionCoords = Array.isArray(data.missionCoords) ? data.missionCoords : [];
           document.getElementById('note-input').value = data.note || '';
         }
       } catch (e) {
         owners = { ...DAY1_OWNERS };
+        missionCoords = [];
       }
       renderBoard();
     }
