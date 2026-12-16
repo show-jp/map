@@ -147,13 +147,17 @@
     .owner-wind  { background: var(--wind-bg);  color: var(--wind-text); }
     .owner-water { background: var(--water-bg); color: var(--water-text); }
 
+    /* バレータウン（2x2結合）：未占領時は青系、占領時は勢力カラーを優先 */
     .cell-valley {
       grid-column: 6 / 8;
       grid-row: 6 / 8;
-      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
-      color: #fff;
       font-weight: bold;
       border: 2px solid #93c5fd;
+    }
+
+    .cell-valley.owner-neutral {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
     }
 
     .cell-coord { font-size: 0.65rem; opacity: 0.75; line-height: 1; }
@@ -231,7 +235,7 @@
       <a href="index.html" class="back-link">閲覧ページへ戻る</a>
     </div>
     <div class="guide">
-      ① 勢力ボタンを選ぶ → ② マスをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで全員の画面に反映されます。
+      ① 勢力ボタンを選ぶ → ② マスやバレータウンをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで全員の画面に反映されます。
     </div>
     <div class="palette">
       <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
@@ -259,8 +263,7 @@
     const GITHUB_REPO = 'map';
     const WORKFLOW_FILE = 'update-territory.yml';
 
-    // ★ここに新しく発行したトークン（github_pat_...）を貼り付けてください
-    // ※このチャット上には絶対に貼らないでください
+    // ★ここに有効なトークン（github_pat_...）を貼り付けてください
     const DEFAULT_TOKEN = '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';
 
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
@@ -334,7 +337,8 @@
 
           const coord = `${ROWS[r]}${c}`;
           const lv = LEVEL_MATRIX[r][c];
-          const owner = owners[coord] || 'neutral';
+          const key = lv === 15 ? 'E4' : coord;
+          const owner = owners[key] || 'neutral';
           const cell = document.createElement('div');
           cell.className = `cell owner-${owner}`;
 
@@ -351,7 +355,6 @@
           }
 
           cell.addEventListener('click', () => {
-            const key = lv === 15 ? 'E4' : coord;
             if (currentBrush === 'neutral') {
               delete owners[key];
             } else {
@@ -369,10 +372,11 @@
       const btn = document.getElementById('save-btn');
       const statusEl = document.getElementById('status-msg');
       const note = document.getElementById('note-input').value.trim();
+      const token = DEFAULT_TOKEN.trim();
 
       statusEl.classList.remove('error');
 
-      if (!DEFAULT_TOKEN) {
+      if (!token) {
         statusEl.classList.add('error');
         statusEl.textContent = 'コード内の DEFAULT_TOKEN に更新用キーを設定してください。';
         return;
@@ -389,7 +393,7 @@
             method: 'POST',
             headers: {
               'Accept': 'application/vnd.github+json',
-              'Authorization': `Bearer ${DEFAULT_TOKEN}`,
+              'Authorization': `Bearer ${token}`,
               'X-GitHub-Api-Version': '2022-11-28',
               'Content-Type': 'application/json'
             },
