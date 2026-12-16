@@ -7,28 +7,16 @@
   <link rel="icon" href="www_favicon_64.png" type="image/png">
   <style>
     :root {
-      /* ゲーム内カラー準拠の勢力カラー */
       --sun-bg: #f4c82c;
-      --sun-border: #b88c00;
-      --sun-text: #222;
-
+      --sun-text: #1e293b;
       --bay-bg: #c47654;
-      --bay-border: #824429;
-      --bay-text: #fff;
-
+      --bay-text: #ffffff;
       --wind-bg: #a57bb8;
-      --wind-border: #68427a;
-      --wind-text: #fff;
-
+      --wind-text: #ffffff;
       --water-bg: #539e8a;
-      --water-border: #2c6656;
-      --water-text: #fff;
-
-      /* 中立・レベル帯カラー */
-      --neutral-bg: #f0f4f8;
-      --neutral-border: #cbd5e1;
-      --valley-bg: #2563eb;
-      --valley-border: #1d4ed8;
+      --water-text: #ffffff;
+      --neutral-bg: #e2e8f0;
+      --neutral-text: #1e293b;
     }
 
     body {
@@ -45,39 +33,61 @@
     header {
       text-align: center;
       margin-bottom: 12px;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
     }
 
     h1 {
-      font-size: 1.25rem;
-      margin: 0 0 8px 0;
+      font-size: 1.2rem;
+      margin: 0;
     }
 
-    /* コントロールパネル */
+    .edit-link {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      text-decoration: none;
+      border: 1px solid #334155;
+      background: #1e293b;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .edit-link:hover {
+      background: #334155;
+    }
+
+    .status-bar {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       justify-content: center;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
-    .controls select, .controls button {
-      padding: 6px 12px;
+    .controls select {
+      padding: 8px 12px;
       border-radius: 6px;
-      border: 1px solid #334155;
+      border: 1px solid #475569;
       background: #1e293b;
       color: #f8fafc;
-      font-size: 0.875rem;
+      font-size: 0.9rem;
+      font-weight: bold;
       cursor: pointer;
     }
 
-    .controls button.active {
-      background: #3b82f6;
-      border-color: #60a5fa;
-      font-weight: bold;
-    }
-
-    /* マップグリッド全体 */
     .map-wrapper {
       overflow-x: auto;
       max-width: 100%;
@@ -85,8 +95,8 @@
 
     .grid-board {
       display: grid;
-      grid-template-columns: 32px repeat(10, minmax(46px, 56px));
-      grid-template-rows: 32px repeat(10, minmax(46px, 56px));
+      grid-template-columns: 30px repeat(10, minmax(46px, 56px));
+      grid-template-rows: 30px repeat(10, minmax(46px, 56px));
       gap: 2px;
       background: #334155;
       padding: 4px;
@@ -104,7 +114,6 @@
       font-size: 0.85rem;
     }
 
-    /* 各マス共通スタイル */
     .cell {
       position: relative;
       display: flex;
@@ -112,7 +121,7 @@
       align-items: center;
       justify-content: center;
       background: var(--neutral-bg);
-      color: #1e293b;
+      color: var(--neutral-text);
       border-radius: 4px;
       cursor: pointer;
       transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;
@@ -131,11 +140,11 @@
       z-index: 11;
     }
 
-    /* 初期勢力エリアカラー */
-    .faction-sun { background: var(--sun-bg); color: var(--sun-text); }
-    .faction-bay { background: var(--bay-bg); color: var(--bay-text); }
-    .faction-wind { background: var(--wind-bg); color: var(--wind-text); }
-    .faction-water { background: var(--water-bg); color: var(--water-text); }
+    /* 占領勢力カラー */
+    .owner-sun   { background: var(--sun-bg);   color: var(--sun-text); }
+    .owner-bay   { background: var(--bay-bg);   color: var(--bay-text); }
+    .owner-wind  { background: var(--wind-bg);  color: var(--wind-text); }
+    .owner-water { background: var(--water-bg); color: var(--water-text); }
 
     /* バレータウン（2x2結合） */
     .cell-valley {
@@ -147,7 +156,6 @@
       border: 2px solid #93c5fd;
     }
 
-    /* マス内テキスト */
     .cell-coord {
       font-size: 0.65rem;
       opacity: 0.75;
@@ -166,23 +174,19 @@
       opacity: 0.9;
     }
 
-    /* レベル別カラーモード時 */
-    .mode-level .cell:not(.cell-valley) {
-      color: #0f172a;
-    }
-    .mode-level .tier-hq { background: #fde047; }
-    .mode-level .tier-watchtower { background: #bae6fd; }
-    .mode-level .tier-camp { background: #86efac; }
-    .mode-level .tier-bastion { background: #fdba74; }
-    .mode-level .tier-fortress { background: #fca5a5; }
-
-    /* 解放レベルフィルターによる霧（Fog）表現 */
+    /* 今後解放される領地（未解放）の視覚表現 */
     .cell.locked {
-      opacity: 0.25;
-      filter: grayscale(80%);
+      opacity: 0.32;
+      filter: grayscale(65%);
     }
 
-    /* 詳細情報パネル */
+    /* 次フェーズで新たに解放される対象マスを強調 */
+    .cell.next-unlock {
+      opacity: 0.85;
+      filter: none;
+      box-shadow: inset 0 0 0 2px #38bdf8;
+    }
+
     .info-panel {
       margin-top: 14px;
       padding: 12px 16px;
@@ -193,13 +197,13 @@
       max-width: 580px;
       box-sizing: border-box;
       font-size: 0.9rem;
+      line-height: 1.5;
     }
 
     .info-panel strong {
       color: #38bdf8;
     }
 
-    /* 凡例 */
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -226,10 +230,12 @@
 <body>
 
   <header>
-    <h1>S4 シェルターマップ</h1>
+    <div class="header-top">
+      <h1>S4 シェルターマップ</h1>
+      <a href="editor.html" class="edit-link">占領状況を編集</a>
+    </div>
+    <div id="status-bar" class="status-bar">占領データ読み込み中...</div>
     <div class="controls">
-      <button id="btn-faction" class="active" onclick="setColorMode('faction')">初期勢力カラー</button>
-      <button id="btn-level" onclick="setColorMode('level')">施設グレード色分け</button>
       <select id="unlock-filter" onchange="applyUnlockFilter()"></select>
     </div>
   </header>
@@ -239,35 +245,67 @@
   </div>
 
   <div id="info-panel" class="info-panel">
-    マスをクリックすると <strong>座標・施設名・シェルターLv.・バレータウンまでの距離</strong> を表示します。
+    マスをタップすると <strong>座標・施設名・占領状況・解放状況・バレータウンまでの距離</strong> を表示します。
   </div>
 
   <div class="legend">
-    <div class="legend-item"><span class="legend-dot" style="background:var(--sun-bg)"></span>サン (NW)</div>
-    <div class="legend-item"><span class="legend-dot" style="background:var(--bay-bg)"></span>湾 (NE)</div>
-    <div class="legend-item"><span class="legend-dot" style="background:var(--wind-bg)"></span>風 (SW)</div>
-    <div class="legend-item"><span class="legend-dot" style="background:var(--water-bg)"></span>水 (SE)</div>
-    <div class="legend-item"><span class="legend-dot" style="background:#2563eb"></span>バレータウン (Lv.15)</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--sun-bg)"></span>サン</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--bay-bg)"></span>湾</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--wind-bg)"></span>風</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--water-bg)"></span>水</div>
+    <div class="legend-item"><span class="legend-dot" style="background:var(--neutral-bg)"></span>未占領</div>
+    <div class="legend-item"><span class="legend-dot" style="border:2px solid #38bdf8; box-sizing:border-box;"></span>次の解放対象</div>
   </div>
 
   <script>
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
     // S4 開始日時: 12/15 0:05（1日目）
-    // 12/16 = 2日目, 12/17 = 3日目
+    // 12/16 = 2日目（現在）, 12/17 20:00〜 = 3日目
     const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
 
-    // 解放スケジュール定義（dayNumber: 1 = 12/15, 2 = 12/16, 3 = 12/17 ...）
-    // ※必要に応じて dayNumber と maxLv を調整してください
+    // 解放スケジュール（dayNumber: 1 = 12/15, 2 = 12/16, 3 = 12/17 ...）
     const UNLOCK_PHASES = [
-      { dayNumber: 1,  maxLv: 3,  labelSuffix: '〜Lv.3 (監視塔)' },
-      { dayNumber: 2,  maxLv: 4,  labelSuffix: '〜Lv.4 (監視塔)' },
-      { dayNumber: 3,  maxLv: 7,  labelSuffix: '〜Lv.7 (キャンプ)' },
-      { dayNumber: 4,  maxLv: 8,  labelSuffix: '〜Lv.8 (砲塁)' },
-      { dayNumber: 7,  maxLv: 11, labelSuffix: '〜Lv.11 (砲塁)' },
-      { dayNumber: 14, maxLv: 14, labelSuffix: '〜Lv.14 (要塞)' },
-      { dayNumber: null, maxLv: 15, labelSuffix: 'すべて (〜Lv.15)' }
+      { dayNumber: 1,    maxLv: 2,  nextLv: 3,  labelSuffix: '初期〜Lv.2' },
+      { dayNumber: 2,    maxLv: 3,  nextLv: 4,  labelSuffix: '〜Lv.3 (監視塔)' },
+      { dayNumber: 3,    maxLv: 4,  nextLv: 7,  labelSuffix: '〜Lv.4 (監視塔)' },
+      { dayNumber: 4,    maxLv: 7,  nextLv: 8,  labelSuffix: '〜Lv.7 (キャンプ)' },
+      { dayNumber: 5,    maxLv: 8,  nextLv: 11, labelSuffix: '〜Lv.8 (砲塁)' },
+      { dayNumber: 8,    maxLv: 11, nextLv: 14, labelSuffix: '〜Lv.11 (砲塁)' },
+      { dayNumber: 12,   maxLv: 14, nextLv: 15, labelSuffix: '〜Lv.14 (要塞)' },
+      { dayNumber: null, maxLv: 15, nextLv: null, labelSuffix: '全開放 (〜Lv.15)' }
     ];
+
+    const FACTION_LABELS = {
+      sun: 'サン',
+      bay: '湾',
+      wind: '風',
+      water: '水',
+      neutral: '未占領'
+    };
+
+    const LEVEL_MATRIX = [
+      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1],
+      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],
+      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],
+      [5,  6, 10, 12, 14, 13, 12, 10,  6,  5],
+      [7,  8, 11, 13, 15, 15, 14, 11,  8,  7],
+      [7,  8, 11, 14, 15, 15, 13, 11,  8,  7],
+      [5,  6, 10, 12, 13, 14, 12, 10,  6,  5],
+      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],
+      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],
+      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1]
+    ];
+
+    // フォールバック用の初期占領データ（12/15 1日目バトル後）
+    const DEFAULT_OWNERS = {
+      A0: 'sun',  A1: 'sun',  B0: 'sun',
+      A9: 'bay',  A8: 'bay',  B9: 'bay',
+      J0: 'wind', I0: 'wind', J1: 'wind',
+      J9: 'water',I9: 'water',J8: 'water'
+    };
+
+    let currentOwners = { ...DEFAULT_OWNERS };
 
     function formatPhaseLabel(phase) {
       if (phase.dayNumber === null) {
@@ -285,40 +323,14 @@
       select.innerHTML = '';
       UNLOCK_PHASES.forEach((phase, idx) => {
         const opt = document.createElement('option');
-        opt.value = String(phase.maxLv);
+        opt.value = String(idx);
         opt.textContent = formatPhaseLabel(phase);
-        // 初期選択は最新（すべて表示）に設定
-        if (idx === UNLOCK_PHASES.length - 1) {
-          opt.selected = true;
-        }
+        // デフォルト選択：2日目（12/16）
+        if (phase.dayNumber === 2) opt.selected = true;
         select.appendChild(opt);
       });
     }
 
-    // 全100マスのレベル定義（1 = 本拠地, 15 = バレータウン）
-    const LEVEL_MATRIX = [
-      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1],  // A
-      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],  // B
-      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],  // C
-      [5,  6, 10, 12, 14, 13, 12, 10,  6,  5],  // D
-      [7,  8, 11, 13, 15, 15, 14, 11,  8,  7],  // E
-      [7,  8, 11, 14, 15, 15, 13, 11,  8,  7],  // F
-      [5,  6, 10, 12, 13, 14, 12, 10,  6,  5],  // G
-      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],  // H
-      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],  // I
-      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1]   // J
-    ];
-
-    // 初期陣地エリアの判定
-    function getInitialFaction(r, c) {
-      if (r <= 2 && c <= 2) return 'sun';
-      if (r <= 2 && c >= 7) return 'bay';
-      if (r >= 7 && c <= 2) return 'wind';
-      if (r >= 7 && c >= 7) return 'water';
-      return 'neutral';
-    }
-
-    // レベルから施設種別・名称を判定
     function getFacilityInfo(coord, lv) {
       if (coord === 'A0') return { name: 'サン・アイランド', short: 'サン', tier: 'hq' };
       if (coord === 'A9') return { name: '錆びた湾岸', short: '湾', tier: 'hq' };
@@ -331,7 +343,6 @@
       return { name: `要塞${coord}`, short: '要塞', tier: 'fortress' };
     }
 
-    // バレータウン中心点(4.5, 4.5)からの距離計算
     function calcDistanceToValley(r, c) {
       const dr = r - 4.5;
       const dc = c - 4.5;
@@ -341,15 +352,13 @@
     const board = document.getElementById('board');
     let selectedEl = null;
 
-    function initBoard() {
+    function renderBoard() {
       board.innerHTML = '';
 
-      // 左上角
       const corner = document.createElement('div');
       corner.className = 'header-cell';
       board.appendChild(corner);
 
-      // 列ヘッダー (0〜9)
       for (let c = 0; c < 10; c++) {
         const th = document.createElement('div');
         th.className = 'header-cell';
@@ -357,7 +366,6 @@
         board.appendChild(th);
       }
 
-      // 各行描画
       for (let r = 0; r < 10; r++) {
         const rowHeader = document.createElement('div');
         rowHeader.className = 'header-cell';
@@ -365,19 +373,18 @@
         board.appendChild(rowHeader);
 
         for (let c = 0; c < 10; c++) {
-          // バレータウンの2x2結合（E4を代表セルにし、E5/F4/F5はスキップ）
           if ((r === 4 && c === 5) || (r === 5 && (c === 4 || c === 5))) {
             continue;
           }
 
           const coord = `${ROWS[r]}${c}`;
           const lv = LEVEL_MATRIX[r][c];
-          const faction = getInitialFaction(r, c);
+          const owner = currentOwners[coord] || 'neutral';
           const facility = getFacilityInfo(coord, lv);
           const distance = lv === 15 ? '0.00' : calcDistanceToValley(r, c);
 
           const cell = document.createElement('div');
-          cell.className = `cell faction-${faction} tier-${facility.tier}`;
+          cell.className = `cell owner-${owner}`;
           cell.dataset.lv = lv;
 
           if (lv === 15) {
@@ -399,34 +406,56 @@
             cell.classList.add('selected');
             selectedEl = cell;
 
+            const phaseIdx = parseInt(document.getElementById('unlock-filter').value, 10);
+            const phase = UNLOCK_PHASES[phaseIdx];
+            let unlockState = '解放済み';
+            if (lv > phase.maxLv) {
+              unlockState = (phase.nextLv && lv <= phase.nextLv) ? '次の解放対象' : '未解放';
+            }
+
             document.getElementById('info-panel').innerHTML = `
-              <strong>${facility.name}</strong>（座標: ${lv === 15 ? 'E4〜F5' : coord}） ｜ 
-              種別: <strong>${facility.tier === 'hq' ? '本拠地' : 'Lv.' + lv + ' ' + facility.short}</strong> ｜ 
-              バレータウンまでの距離: <strong>${distance}</strong>
+              <strong>${facility.name}</strong>（座標: ${lv === 15 ? 'E4〜F5' : coord}）<br>
+              占領勢力: <strong>${FACTION_LABELS[owner]}</strong> ｜ 
+              状態: <strong>${unlockState}</strong> ｜ 
+              バレータウン距離: <strong>${distance}</strong>
             `;
           });
 
           board.appendChild(cell);
         }
       }
-    }
-
-    function setColorMode(mode) {
-      document.getElementById('btn-faction').classList.toggle('active', mode === 'faction');
-      document.getElementById('btn-level').classList.toggle('active', mode === 'level');
-      board.classList.toggle('mode-level', mode === 'level');
+      applyUnlockFilter();
     }
 
     function applyUnlockFilter() {
-      const maxLv = parseInt(document.getElementById('unlock-filter').value, 10);
+      const phaseIdx = parseInt(document.getElementById('unlock-filter').value, 10);
+      const phase = UNLOCK_PHASES[phaseIdx];
       document.querySelectorAll('.cell').forEach(cell => {
         const cellLv = parseInt(cell.dataset.lv, 10);
-        cell.classList.toggle('locked', cellLv > maxLv);
+        const isLocked = cellLv > phase.maxLv;
+        const isNext = isLocked && phase.nextLv !== null && cellLv <= phase.nextLv;
+        cell.classList.toggle('locked', isLocked && !isNext);
+        cell.classList.toggle('next-unlock', isNext);
       });
     }
 
+    async function loadTerritoryData() {
+      try {
+        const res = await fetch(`territory.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error('fetch failed');
+        const data = await res.json();
+        currentOwners = data.owners || DEFAULT_OWNERS;
+        document.getElementById('status-bar').textContent =
+          `最終更新: ${data.updatedAt || '不明'}${data.note ? '（' + data.note + '）' : ''}`;
+      } catch (e) {
+        currentOwners = { ...DEFAULT_OWNERS };
+        document.getElementById('status-bar').textContent = '初期データ表示中（12/15 1日目バトル終了時点）';
+      }
+      renderBoard();
+    }
+
     initUnlockFilter();
-    initBoard();
+    loadTerritoryData();
   </script>
 </body>
 </html>
