@@ -147,7 +147,6 @@
     .owner-wind  { background: var(--wind-bg);  color: var(--wind-text); }
     .owner-water { background: var(--water-bg); color: var(--water-text); }
 
-    /* バレータウン（2x2結合）：未占領時は青系、占領時は勢力カラーを優先 */
     .cell-valley {
       grid-column: 6 / 8;
       grid-row: 6 / 8;
@@ -235,7 +234,7 @@
       <a href="index.html" class="back-link">閲覧ページへ戻る</a>
     </div>
     <div class="guide">
-      ① 勢力ボタンを選ぶ → ② マスやバレータウンをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで全員の画面に反映されます。
+      ① 勢力ボタンを選ぶ → ② マスやバレータウンをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで反映されます（初回のみ更新用キーを入力）。
     </div>
     <div class="palette">
       <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
@@ -254,6 +253,9 @@
     <label class="field-label" for="note-input">更新メモ（任意）</label>
     <input type="text" id="note-input" class="text-input" placeholder="例：12/17 3日目バトル終了後">
 
+    <label class="field-label" for="token-input">更新用キー（初回のみ入力・ブラウザに自動記憶）</label>
+    <input type="password" id="token-input" class="text-input" placeholder="github_pat_...">
+
     <button id="save-btn" class="save-btn" onclick="saveToGitHub()">保存してマップを更新</button>
     <div id="status-msg" class="status-msg"></div>
   </div>
@@ -262,9 +264,7 @@
     const GITHUB_OWNER = 'show-jp';
     const GITHUB_REPO = 'map';
     const WORKFLOW_FILE = 'update-territory.yml';
-
-    // ★ここに有効なトークン（github_pat_...）を貼り付けてください
-    const DEFAULT_TOKEN = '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';
+    const TOKEN_STORAGE_KEY = 's4_map_gh_token';
 
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -371,17 +371,18 @@
     async function saveToGitHub() {
       const btn = document.getElementById('save-btn');
       const statusEl = document.getElementById('status-msg');
+      const token = document.getElementById('token-input').value.trim();
       const note = document.getElementById('note-input').value.trim();
-      const token = DEFAULT_TOKEN.trim();
 
       statusEl.classList.remove('error');
 
       if (!token) {
         statusEl.classList.add('error');
-        statusEl.textContent = 'コード内の DEFAULT_TOKEN に更新用キーを設定してください。';
+        statusEl.textContent = '更新用キーを入力してください。';
         return;
       }
 
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
       btn.disabled = true;
       btn.textContent = '送信中...';
       statusEl.textContent = 'GitHubへ更新リクエストを送信しています...';
@@ -415,7 +416,7 @@
         }
       } catch (e) {
         statusEl.classList.add('error');
-        statusEl.textContent = `保存に失敗しました: ${e.message}`;
+        statusEl.textContent = `保存に失敗しました: ${e.message}（期限切れや権限不足がないか確認してください）`;
       } finally {
         btn.disabled = false;
         btn.textContent = '保存してマップを更新';
@@ -423,6 +424,11 @@
     }
 
     async function init() {
+      const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (savedToken) {
+        document.getElementById('token-input').value = savedToken;
+      }
+
       try {
         const res = await fetch(`territory.json?t=${Date.now()}`);
         if (res.ok) {
