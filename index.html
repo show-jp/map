@@ -150,10 +150,13 @@
     .cell-valley {
       grid-column: 6 / 8;
       grid-row: 6 / 8;
-      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
-      color: #fff;
       font-weight: bold;
       border: 2px solid #93c5fd;
+    }
+
+    .cell-valley.owner-neutral {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
     }
 
     .cell-coord {
@@ -325,7 +328,6 @@
         const opt = document.createElement('option');
         opt.value = String(idx);
         opt.textContent = formatPhaseLabel(phase);
-        // デフォルト選択：2日目（12/16）
         if (phase.dayNumber === 2) opt.selected = true;
         select.appendChild(opt);
       });
@@ -379,7 +381,8 @@
 
           const coord = `${ROWS[r]}${c}`;
           const lv = LEVEL_MATRIX[r][c];
-          const owner = currentOwners[coord] || 'neutral';
+          const key = lv === 15 ? 'E4' : coord;
+          const owner = currentOwners[key] || 'neutral';
           const facility = getFacilityInfo(coord, lv);
           const distance = lv === 15 ? '0.00' : calcDistanceToValley(r, c);
 
