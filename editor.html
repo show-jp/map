@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S4 シェルターマップ 編集ツール</title>
+  <link rel="icon" href="www_favicon_64.png" type="image/png">
+  <style>
+    :root {
+      --sun-bg: #f4c82c;
+      --sun-text: #1e293b;
+      --bay-bg: #c47654;
+      --bay-text: #ffffff;
+      --wind-bg: #a57bb8;
+      --wind-text: #ffffff;
+      --water-bg: #539e8a;
+      --water-text: #ffffff;
+      --neutral-bg: #e2e8f0;
+      --neutral-text: #1e293b;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0;
+    }
+
+    .back-link {
+      font-size: 0.8rem;
+      color: #93c5fd;
+      text-decoration: none;
+      border: 1px solid #334155;
+      background: #1e293b;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .guide {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      background: #1e293b;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    /* 塗り分けブラシ選択 */
+    .palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .brush-btn {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .brush-btn.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px #38bdf8;
+    }
+
+    .brush-sun     { background: var(--sun-bg);     color: var(--sun-text); }
+    .brush-bay     { background: var(--bay-bg);     color: var(--bay-text); }
+    .brush-wind    { background: var(--wind-bg);    color: var(--wind-text); }
+    .brush-water   { background: var(--water-bg);   color: var(--water-text); }
+    .brush-neutral { background: var(--neutral-bg); color: var(--neutral-text); }
+
+    .map-wrapper {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .grid-board {
+      display: grid;
+      grid-template-columns: 30px repeat(10, minmax(46px, 56px));
+      grid-template-rows: 30px repeat(10, minmax(46px, 56px));
+      gap: 2px;
+      background: #334155;
+      padding: 4px;
+      border-radius: 8px;
+      user-select: none;
+    }
+
+    .header-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1e293b;
+      color: #94a3b8;
+      font-weight: bold;
+      font-size: 0.85rem;
+    }
+
+    .cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--neutral-bg);
+      color: var(--neutral-text);
+      border-radius: 4px;
+      cursor: pointer;
+      padding: 2px;
+      text-align: center;
+    }
+
+    .cell:hover {
+      box-shadow: 0 0 0 2px #fff;
+      z-index: 5;
+    }
+
+    .owner-sun   { background: var(--sun-bg);   color: var(--sun-text); }
+    .owner-bay   { background: var(--bay-bg);   color: var(--bay-text); }
+    .owner-wind  { background: var(--wind-bg);  color: var(--wind-text); }
+    .owner-water { background: var(--water-bg); color: var(--water-text); }
+
+    .cell-valley {
+      grid-column: 6 / 8;
+      grid-row: 6 / 8;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: #fff;
+      font-weight: bold;
+      border: 2px solid #93c5fd;
+    }
+
+    .cell-coord { font-size: 0.65rem; opacity: 0.75; line-height: 1; }
+    .cell-lv    { font-size: 1rem; font-weight: 800; line-height: 1.2; }
+    .cell-type  { font-size: 0.6rem; line-height: 1; opacity: 0.9; }
+
+    /* エクスポート操作パネル */
+    .export-panel {
+      margin-top: 14px;
+      width: 100%;
+      max-width: 580px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    .note-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .action-btn {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .action-btn.secondary {
+      background: #475569;
+    }
+
+    textarea {
+      width: 100%;
+      height: 130px;
+      box-sizing: border-box;
+      background: #0f172a;
+      color: #93c5fd;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <h1>S4 占領状況エディタ</h1>
+      <a href="index.html" class="back-link">閲覧ページへ戻る</a>
+    </div>
+    <div class="guide">
+      ① 上の勢力ボタンを選ぶ → ② マスをタップして色を塗る → ③ 下の「JSONをコピー」または「ダウンロード」で <code>territory.json</code> を更新します。
+    </div>
+    <div class="palette">
+      <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
+      <button class="brush-btn brush-bay" data-owner="bay" onclick="selectBrush('bay')">湾</button>
+      <button class="brush-btn brush-wind" data-owner="wind" onclick="selectBrush('wind')">風</button>
+      <button class="brush-btn brush-water" data-owner="water" onclick="selectBrush('water')">水</button>
+      <button class="brush-btn brush-neutral" data-owner="neutral" onclick="selectBrush('neutral')">未占領（消去）</button>
+    </div>
+  </header>
+
+  <div class="map-wrapper">
+    <div id="board" class="grid-board"></div>
+  </div>
+
+  <div class="export-panel">
+    <input type="text" id="note-input" class="note-input" placeholder="更新メモ（例：12/17 3日目バトル終了後）">
+    <div class="btn-row">
+      <button class="action-btn" onclick="copyJson()">JSONをコピー</button>
+      <button class="action-btn secondary" onclick="downloadJson()">territory.json をダウンロード</button>
+      <button class="action-btn secondary" onclick="resetToDay1()">1日目終了状態に戻す</button>
+    </div>
+    <textarea id="json-output" readonly></textarea>
+  </div>
+
+  <script>
+    const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+    const LEVEL_MATRIX = [
+      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1],
+      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],
+      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],
+      [5,  6, 10, 12, 14, 13, 12, 10,  6,  5],
+      [7,  8, 11, 13, 15, 15, 14, 11,  8,  7],
+      [7,  8, 11, 14, 15, 15, 13, 11,  8,  7],
+      [5,  6, 10, 12, 13, 14, 12, 10,  6,  5],
+      [3,  4,  9, 10, 11, 11, 10,  9,  4,  3],
+      [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],
+      [1,  2,  3,  5,  7,  7,  5,  3,  2,  1]
+    ];
+
+    const DAY1_OWNERS = {
+      A0: 'sun',  A1: 'sun',  B0: 'sun',
+      A9: 'bay',  A8: 'bay',  B9: 'bay',
+      J0: 'wind', I0: 'wind', J1: 'wind',
+      J9: 'water',I9: 'water',J8: 'water'
+    };
+
+    let owners = { ...DAY1_OWNERS };
+    let currentBrush = 'sun';
+
+    function selectBrush(owner) {
+      currentBrush = owner;
+      document.querySelectorAll('.brush-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.owner === owner);
+      });
+    }
+
+    function getFacilityShort(coord, lv) {
+      if (coord === 'A0') return { lvText: 'サン', sub: '本拠地' };
+      if (coord === 'A9') return { lvText: '湾',   sub: '本拠地' };
+      if (coord === 'J0') return { lvText: '風',   sub: '本拠地' };
+      if (coord === 'J9') return { lvText: '水',   sub: '本拠地' };
+      if (lv <= 4)  return { lvText: lv, sub: '監視塔' };
+      if (lv <= 7)  return { lvText: lv, sub: 'キャンプ' };
+      if (lv <= 11) return { lvText: lv, sub: '砲塁' };
+      return { lvText: lv, sub: '要塞' };
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+
+      const corner = document.createElement('div');
+      corner.className = 'header-cell';
+      board.appendChild(corner);
+
+      for (let c = 0; c < 10; c++) {
+        const th = document.createElement('div');
+        th.className = 'header-cell';
+        th.textContent = c;
+        board.appendChild(th);
+      }
+
+      for (let r = 0; r < 10; r++) {
+        const rowHeader = document.createElement('div');
+        rowHeader.className = 'header-cell';
+        rowHeader.textContent = ROWS[r];
+        board.appendChild(rowHeader);
+
+        for (let c = 0; c < 10; c++) {
+          if ((r === 4 && c === 5) || (r === 5 && (c === 4 || c === 5))) {
+            continue;
+          }
+
+          const coord = `${ROWS[r]}${c}`;
+          const lv = LEVEL_MATRIX[r][c];
+          const owner = owners[coord] || 'neutral';
+          const cell = document.createElement('div');
+          cell.className = `cell owner-${owner}`;
+
+          if (lv === 15) {
+            cell.classList.add('cell-valley');
+            cell.innerHTML = `<div class="cell-lv">Lv.15</div><div class="cell-type">バレータウン</div>`;
+          } else {
+            const info = getFacilityShort(coord, lv);
+            cell.innerHTML = `
+              <div class="cell-coord">${coord}</div>
+              <div class="cell-lv">${info.lvText}</div>
+              <div class="cell-type">${info.sub}</div>
+            `;
+          }
+
+          cell.addEventListener('click', () => {
+            const key = lv === 15 ? 'E4' : coord;
+            if (currentBrush === 'neutral') {
+              delete owners[key];
+            } else {
+              owners[key] = currentBrush;
+            }
+            renderBoard();
+            updateJsonOutput();
+          });
+
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function getFormattedNow() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function updateJsonOutput() {
+      const payload = {
+        updatedAt: getFormattedNow(),
+        note: document.getElementById('note-input').value.trim(),
+        owners: owners
+      };
+      document.getElementById('json-output').value = JSON.stringify(payload, null, 2);
+    }
+
+    function copyJson() {
+      updateJsonOutput();
+      const textarea = document.getElementById('json-output');
+      textarea.select();
+      navigator.clipboard.writeText(textarea.value);
+      alert('JSONをクリップボードにコピーしました。GitHubの territory.json に貼り付けて保存してください。');
+    }
+
+    function downloadJson() {
+      updateJsonOutput();
+      const blob = new Blob([document.getElementById('json-output').value], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'territory.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetToDay1() {
+      owners = { ...DAY1_OWNERS };
+      document.getElementById('note-input').value = '12/15(1日目)バトル終了時点：4チームとも拠点+2マス占領';
+      renderBoard();
+      updateJsonOutput();
+    }
+
+    document.getElementById('note-input').addEventListener('input', updateJsonOutput);
+
+    async function init() {
+      try {
+        const res = await fetch(`territory.json?t=${Date.now()}`);
+        if (res.ok) {
+          const data = await res.json();
+          owners = data.owners || { ...DAY1_OWNERS };
+          document.getElementById('note-input').value = data.note || '';
+        }
+      } catch (e) {
+        owners = { ...DAY1_OWNERS };
+      }
+      renderBoard();
+      updateJsonOutput();
+    }
+
+    init();
+  </script>
+</body>
+</html>

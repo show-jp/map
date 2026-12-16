@@ -1,0 +1,10 @@
+{
+  "updatedAt": "2026-12-16 14:00",
+  "note": "12/15(1日目)バトル終了時点：4チームとも拠点+2マス占領",
+  "owners": {
+    "A0": "sun",  "A1": "sun",  "B0": "sun",
+    "A9": "bay",  "A8": "bay",  "B9": "bay",
+    "J0": "wind", "I0": "wind", "J1": "wind",
+    "J9": "water","I9": "water","J8": "water"
+  }
+}
