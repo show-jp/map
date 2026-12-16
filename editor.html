@@ -17,6 +17,8 @@
       --water-text: #ffffff;
       --neutral-bg: #e2e8f0;
       --neutral-text: #1e293b;
+      --locked-bg: #1e293b;
+      --locked-text: #475569;
     }
 
     body {
@@ -68,6 +70,25 @@
       margin-bottom: 10px;
       line-height: 1.5;
       text-align: left;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .controls select {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
     }
 
     .palette {
@@ -135,6 +156,7 @@
       cursor: pointer;
       padding: 2px;
       text-align: center;
+      transition: opacity 0.2s, background-color 0.2s, color 0.2s;
     }
 
     .cell:hover {
@@ -159,9 +181,29 @@
       color: #fff;
     }
 
-    .cell-coord { font-size: 0.65rem; opacity: 0.75; line-height: 1; }
-    .cell-lv    { font-size: 1rem; font-weight: 800; line-height: 1.2; }
-    .cell-type  { font-size: 0.6rem; line-height: 1; opacity: 0.9; }
+    .cell-coord {
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .cell-sub {
+      font-size: 0.65rem;
+      opacity: 0.8;
+      line-height: 1.1;
+      margin-top: 2px;
+    }
+
+    /* 未解放マスをかなりグレーアウトして目立たなくする（バレータウンは除外） */
+    .cell:not(.cell-valley).locked,
+    .cell:not(.cell-valley).next-unlock {
+      background: var(--locked-bg);
+      color: var(--locked-text);
+      opacity: 0.35;
+      filter: grayscale(100%);
+      border-color: transparent;
+      box-shadow: none;
+    }
 
     .save-panel {
       margin-top: 14px;
@@ -236,6 +278,9 @@
     <div class="guide">
       ① 勢力ボタンを選ぶ → ② マスやバレータウンをタップして色を塗る → ③ <strong>「保存してマップを更新」</strong>を押すだけで反映されます（初回のみ更新用キーを入力）。
     </div>
+    <div class="controls">
+      <select id="unlock-filter" onchange="applyUnlockFilter()"></select>
+    </div>
     <div class="palette">
       <button class="brush-btn brush-sun active" data-owner="sun" onclick="selectBrush('sun')">サン</button>
       <button class="brush-btn brush-bay" data-owner="bay" onclick="selectBrush('bay')">湾</button>
@@ -268,6 +313,21 @@
 
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
+    // S4 開始日時: 12/15 0:05（1日目）
+    const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
+
+    // 解放スケジュール（dayNumber: 1 = 12/15, 2 = 12/16, 3 = 12/17 ...）
+    const UNLOCK_PHASES = [
+      { dayNumber: 1,    maxLv: 2,  nextLv: 3,  labelSuffix: '初期〜Lv.2' },
+      { dayNumber: 2,    maxLv: 3,  nextLv: 4,  labelSuffix: '〜Lv.3' },
+      { dayNumber: 3,    maxLv: 4,  nextLv: 7,  labelSuffix: '〜Lv.4' },
+      { dayNumber: 4,    maxLv: 7,  nextLv: 8,  labelSuffix: '〜Lv.7' },
+      { dayNumber: 5,    maxLv: 8,  nextLv: 11, labelSuffix: '〜Lv.8' },
+      { dayNumber: 8,    maxLv: 11, nextLv: 14, labelSuffix: '〜Lv.11' },
+      { dayNumber: 12,   maxLv: 14, nextLv: 15, labelSuffix: '〜Lv.14' },
+      { dayNumber: null, maxLv: 15, nextLv: null, labelSuffix: '全開放 (〜Lv.15)' }
+    ];
+
     const LEVEL_MATRIX = [
       [1,  2,  3,  5,  7,  7,  5,  3,  2,  1],
       [2,  3,  4,  6,  8,  8,  6,  4,  3,  2],
@@ -291,6 +351,49 @@
     let owners = { ...DAY1_OWNERS };
     let currentBrush = 'sun';
 
+    function formatPhaseLabel(phase) {
+      if (phase.dayNumber === null) {
+        return `解放表示: ${phase.labelSuffix}`;
+      }
+      const d = new Date(SEASON_START);
+      d.setDate(SEASON_START.getDate() + (phase.dayNumber - 1));
+      const month = d.getMonth() + 1;
+      const day = d.getDate();
+      return `${month}/${day} (${phase.dayNumber}日目): ${phase.labelSuffix}`;
+    }
+
+    function getCurrentDayNumber() {
+      const now = new Date();
+      const startMidnight = new Date(SEASON_START.getFullYear(), SEASON_START.getMonth(), SEASON_START.getDate());
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((todayMidnight - startMidnight) / (1000 * 60 * 60 * 24)) + 1;
+      return Math.max(1, diffDays);
+    }
+
+    function getDefaultPhaseIndex() {
+      const currentDay = getCurrentDayNumber();
+      let bestIdx = 0;
+      UNLOCK_PHASES.forEach((phase, idx) => {
+        if (phase.dayNumber !== null && phase.dayNumber <= currentDay) {
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
+    function initUnlockFilter() {
+      const select = document.getElementById('unlock-filter');
+      const defaultIdx = getDefaultPhaseIndex();
+      select.innerHTML = '';
+      UNLOCK_PHASES.forEach((phase, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = formatPhaseLabel(phase);
+        if (idx === defaultIdx) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
     function selectBrush(owner) {
       currentBrush = owner;
       document.querySelectorAll('.brush-btn').forEach(btn => {
@@ -298,15 +401,12 @@
       });
     }
 
-    function getFacilityShort(coord, lv) {
-      if (coord === 'A0') return { lvText: 'サン', sub: '本拠地' };
-      if (coord === 'A9') return { lvText: '湾',   sub: '本拠地' };
-      if (coord === 'J0') return { lvText: '風',   sub: '本拠地' };
-      if (coord === 'J9') return { lvText: '水',   sub: '本拠地' };
-      if (lv <= 4)  return { lvText: lv, sub: '監視塔' };
-      if (lv <= 7)  return { lvText: lv, sub: 'キャンプ' };
-      if (lv <= 11) return { lvText: lv, sub: '砲塁' };
-      return { lvText: lv, sub: '要塞' };
+    function getFacilityBadge(coord, lv) {
+      if (coord === 'A0') return { badge: 'サン', tier: 'hq' };
+      if (coord === 'A9') return { badge: '湾',   tier: 'hq' };
+      if (coord === 'J0') return { badge: '風',   tier: 'hq' };
+      if (coord === 'J9') return { badge: '水',   tier: 'hq' };
+      return { badge: '', tier: 'normal' };
     }
 
     function renderBoard() {
@@ -341,17 +441,19 @@
           const owner = owners[key] || 'neutral';
           const cell = document.createElement('div');
           cell.className = `cell owner-${owner}`;
+          cell.dataset.lv = lv;
 
           if (lv === 15) {
             cell.classList.add('cell-valley');
-            cell.innerHTML = `<div class="cell-lv">Lv.15</div><div class="cell-type">バレータウン</div>`;
-          } else {
-            const info = getFacilityShort(coord, lv);
             cell.innerHTML = `
-              <div class="cell-coord">${coord}</div>
-              <div class="cell-lv">${info.lvText}</div>
-              <div class="cell-type">${info.sub}</div>
+              <div class="cell-coord">バレータウン</div>
+              <div class="cell-sub">E4〜F5</div>
             `;
+          } else {
+            const info = getFacilityBadge(coord, lv);
+            cell.innerHTML = info.tier === 'hq'
+              ? `<div class="cell-coord">${coord}</div><div class="cell-sub">${info.badge}</div>`
+              : `<div class="cell-coord">${coord}</div>`;
           }
 
           cell.addEventListener('click', () => {
@@ -366,6 +468,19 @@
           board.appendChild(cell);
         }
       }
+      applyUnlockFilter();
+    }
+
+    function applyUnlockFilter() {
+      const phaseIdx = parseInt(document.getElementById('unlock-filter').value, 10);
+      const phase = UNLOCK_PHASES[phaseIdx];
+      document.querySelectorAll('.cell').forEach(cell => {
+        const cellLv = parseInt(cell.dataset.lv, 10);
+        const isLocked = cellLv > phase.maxLv;
+        const isNext = isLocked && phase.nextLv !== null && cellLv <= phase.nextLv;
+        cell.classList.toggle('locked', isLocked && !isNext);
+        cell.classList.toggle('next-unlock', isNext);
+      });
     }
 
     async function saveToGitHub() {
@@ -424,6 +539,8 @@
     }
 
     async function init() {
+      initUnlockFilter();
+
       const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedToken) {
         document.getElementById('token-input').value = savedToken;
