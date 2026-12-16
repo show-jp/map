@@ -68,7 +68,23 @@
     .status-bar {
       font-size: 0.8rem;
       color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .mission-bar {
+      display: none;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 6px;
+      padding: 6px 10px;
       margin-bottom: 10px;
+    }
+
+    .mission-bar.active {
+      display: block;
     }
 
     .controls {
@@ -138,7 +154,7 @@
     }
 
     .cell.selected {
-      box-shadow: 0 0 0 3px #ef4444;
+      box-shadow: 0 0 0 3px #38bdf8;
       z-index: 11;
     }
 
@@ -181,6 +197,13 @@
       filter: grayscale(100%);
       border-color: transparent;
       box-shadow: none;
+    }
+
+    /* シンプルな任務地目印（任務開始後のみ有効） */
+    .cell.mission-target {
+      outline: 2px solid #ef4444;
+      outline-offset: -2px;
+      z-index: 6;
     }
 
     .info-panel {
@@ -231,6 +254,7 @@
       <a href="editor.html" class="edit-link">占領状況を編集</a>
     </div>
     <div id="status-bar" class="status-bar">占領データ読み込み中...</div>
+    <div id="mission-bar" class="mission-bar"></div>
     <div class="controls">
       <select id="unlock-filter" onchange="applyUnlockFilter()"></select>
     </div>
@@ -258,6 +282,12 @@
 
     // S4 開始日時: 2026-12-15 0:05（1日目）
     const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
+
+    // シェルターバトル任務が開始するシーズン日数（「勢力拡張」前後：4日目＝12/18頃）
+    const MISSION_START_DAY = 4;
+
+    // バレータウン解放日数（35日目＝1/18頃：解放後はバレータウンのみ任務対象）
+    const VALLEY_UNLOCK_DAY = 35;
 
     // 解放スケジュール（dayNumber: 1 = 12/15, 3 = 12/17 ...）
     const UNLOCK_PHASES = [
@@ -303,6 +333,7 @@
     };
 
     let currentOwners = { ...DEFAULT_OWNERS };
+    let currentMissionCoords = [];
 
     function getCurrentDayNumber() {
       const now = new Date();
@@ -310,6 +341,30 @@
       const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const diffDays = Math.floor((todayMidnight - startMidnight) / (1000 * 60 * 60 * 24)) + 1;
       return Math.max(1, diffDays);
+    }
+
+    function getActiveMissionTargets() {
+      const currentDay = getCurrentDayNumber();
+      if (currentDay < MISSION_START_DAY) {
+        return [];
+      }
+      if (currentDay >= VALLEY_UNLOCK_DAY) {
+        return ['E4'];
+      }
+      return Array.isArray(currentMissionCoords) ? currentMissionCoords : [];
+    }
+
+    function renderMissionBar() {
+      const bar = document.getElementById('mission-bar');
+      const targets = getActiveMissionTargets();
+      if (targets.length === 0) {
+        bar.classList.remove('active');
+        bar.textContent = '';
+        return;
+      }
+      const displayTargets = targets.map(coord => coord === 'E4' ? 'バレータウン（E4〜F5）' : coord);
+      bar.textContent = `本日の任務地: ${displayTargets.join(', ')}`;
+      bar.classList.add('active');
     }
 
     function getDefaultPhaseIndex() {
@@ -356,6 +411,8 @@
 
     function renderBoard() {
       board.innerHTML = '';
+      renderMissionBar();
+      const missionSet = new Set(getActiveMissionTargets());
 
       const corner = document.createElement('div');
       corner.className = 'header-cell';
@@ -385,10 +442,14 @@
           const owner = currentOwners[key] || 'neutral';
           const labelName = getLabelName(coord, lv);
           const distance = lv === 15 ? '0.00' : calcDistanceToValley(r, c);
+          const isMission = missionSet.has(key);
 
           const cell = document.createElement('div');
           cell.className = `cell owner-${owner}`;
           cell.dataset.lv = lv;
+          if (isMission) {
+            cell.classList.add('mission-target');
+          }
 
           if (lv === 15) {
             cell.classList.add('cell-valley');
@@ -417,12 +478,13 @@
 
             const dispCoord = lv === 15 ? 'E4〜F5' : coord;
             const titlePart = labelName === dispCoord ? `<strong>${dispCoord}</strong>` : `<strong>${labelName}</strong>（${dispCoord}）`;
+            const missionText = isMission ? ' ｜ <strong>本日の任務地</strong>' : '';
 
             document.getElementById('info-panel').innerHTML = `
               ${titlePart}・Lv.${lv}<br>
               占領勢力: <strong>${FACTION_LABELS[owner]}</strong> ｜ 
               状態: <strong>${unlockState}</strong> ｜ 
-              バレータウン距離: <strong>${distance}</strong>
+              バレータウン距離: <strong>${distance}</strong>${missionText}
             `;
           });
 
@@ -450,10 +512,12 @@
         if (!res.ok) throw new Error('fetch failed');
         const data = await res.json();
         currentOwners = data.owners || DEFAULT_OWNERS;
+        currentMissionCoords = Array.isArray(data.missionCoords) ? data.missionCoords : [];
         document.getElementById('status-bar').textContent =
           `最終更新: ${data.updatedAt || '不明'}${data.note ? '（' + data.note + '）' : ''}`;
       } catch (e) {
         currentOwners = { ...DEFAULT_OWNERS };
+        currentMissionCoords = [];
         document.getElementById('status-bar').textContent = '初期データ表示中';
       }
       renderBoard();
