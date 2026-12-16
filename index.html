@@ -142,13 +142,11 @@
       z-index: 11;
     }
 
-    /* 占領勢力カラー */
     .owner-sun   { background: var(--sun-bg);   color: var(--sun-text); }
     .owner-bay   { background: var(--bay-bg);   color: var(--bay-text); }
     .owner-wind  { background: var(--wind-bg);  color: var(--wind-text); }
     .owner-water { background: var(--water-bg); color: var(--water-text); }
 
-    /* バレータウン（2x2結合） */
     .cell-valley {
       grid-column: 6 / 8;
       grid-row: 6 / 8;
@@ -175,7 +173,6 @@
       margin-top: 1px;
     }
 
-    /* 未解放（B2, C1など）をかなりグレーアウトして目立たなくする */
     .cell.locked,
     .cell.next-unlock {
       background: var(--locked-bg);
@@ -244,7 +241,7 @@
   </div>
 
   <div id="info-panel" class="info-panel">
-    マスをタップすると <strong>番地・Lv・占領状況・解放状況・バレータウンまでの距離</strong> を表示します。
+    マスをタップすると <strong>名称・Lv・占領状況・解放状況・バレータウンまでの距離</strong> を表示します。
   </div>
 
   <div class="legend">
@@ -259,19 +256,22 @@
   <script>
     const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
-    // S4 開始日時: 12/15 0:05（1日目）
+    // S4 開始日時: 2026-12-15 0:05（1日目）
     const SEASON_START = new Date(2026, 11, 15, 0, 5, 0);
 
-    // 解放スケジュール（dayNumber: 1 = 12/15, 2 = 12/16, 3 = 12/17 ...）
+    // 解放スケジュール（dayNumber: 1 = 12/15, 3 = 12/17 ...）
     const UNLOCK_PHASES = [
-      { dayNumber: 1,    maxLv: 2,  nextLv: 3,  labelSuffix: '初期〜Lv.2' },
-      { dayNumber: 2,    maxLv: 3,  nextLv: 4,  labelSuffix: '〜Lv.3' },
-      { dayNumber: 3,    maxLv: 4,  nextLv: 7,  labelSuffix: '〜Lv.4' },
-      { dayNumber: 4,    maxLv: 7,  nextLv: 8,  labelSuffix: '〜Lv.7' },
-      { dayNumber: 5,    maxLv: 8,  nextLv: 11, labelSuffix: '〜Lv.8' },
-      { dayNumber: 8,    maxLv: 11, nextLv: 14, labelSuffix: '〜Lv.11' },
-      { dayNumber: 12,   maxLv: 14, nextLv: 15, labelSuffix: '〜Lv.14' },
-      { dayNumber: null, maxLv: 15, nextLv: null, labelSuffix: '全開放 (〜Lv.15)' }
+      { dayNumber: 1,  maxLv: 3,  nextLv: 4,    label: '12/15 (1日目): 〜Lv.3' },
+      { dayNumber: 3,  maxLv: 4,  nextLv: 6,    label: '12/17 (3日目): 〜Lv.4' },
+      { dayNumber: 4,  maxLv: 6,  nextLv: 7,    label: '12/18 (4日目): 〜Lv.6' },
+      { dayNumber: 5,  maxLv: 7,  nextLv: 8,    label: '12/19 (5日目): 〜Lv.7' },
+      { dayNumber: 6,  maxLv: 8,  nextLv: 10,   label: '12/20 (6日目): 〜Lv.8' },
+      { dayNumber: 8,  maxLv: 10, nextLv: 11,   label: '12/22 (8日目): 〜Lv.10' },
+      { dayNumber: 12, maxLv: 11, nextLv: 12,   label: '12/26 (12日目): 〜Lv.11' },
+      { dayNumber: 18, maxLv: 12, nextLv: 13,   label: '1/1 (18日目): 〜Lv.12' },
+      { dayNumber: 23, maxLv: 13, nextLv: 14,   label: '1/6 (23日目): 〜Lv.13' },
+      { dayNumber: 29, maxLv: 14, nextLv: 15,   label: '1/12 (29日目): 〜Lv.14' },
+      { dayNumber: 35, maxLv: 15, nextLv: null, label: '1/18 (35日目): 〜Lv.15・バレータウン' }
     ];
 
     const FACTION_LABELS = {
@@ -295,7 +295,6 @@
       [1,  2,  3,  5,  7,  7,  5,  3,  2,  1]
     ];
 
-    // フォールバック用の初期占領データ（12/15 1日目バトル後）
     const DEFAULT_OWNERS = {
       A0: 'sun',  A1: 'sun',  B0: 'sun',
       A9: 'bay',  A8: 'bay',  B9: 'bay',
@@ -304,17 +303,6 @@
     };
 
     let currentOwners = { ...DEFAULT_OWNERS };
-
-    function formatPhaseLabel(phase) {
-      if (phase.dayNumber === null) {
-        return `解放表示: ${phase.labelSuffix}`;
-      }
-      const d = new Date(SEASON_START);
-      d.setDate(SEASON_START.getDate() + (phase.dayNumber - 1));
-      const month = d.getMonth() + 1;
-      const day = d.getDate();
-      return `${month}/${day} (${phase.dayNumber}日目): ${phase.labelSuffix}`;
-    }
 
     function getCurrentDayNumber() {
       const now = new Date();
@@ -328,7 +316,7 @@
       const currentDay = getCurrentDayNumber();
       let bestIdx = 0;
       UNLOCK_PHASES.forEach((phase, idx) => {
-        if (phase.dayNumber !== null && phase.dayNumber <= currentDay) {
+        if (phase.dayNumber <= currentDay) {
           bestIdx = idx;
         }
       });
@@ -342,7 +330,7 @@
       UNLOCK_PHASES.forEach((phase, idx) => {
         const opt = document.createElement('option');
         opt.value = String(idx);
-        opt.textContent = formatPhaseLabel(phase);
+        opt.textContent = phase.label;
         if (idx === defaultIdx) opt.selected = true;
         select.appendChild(opt);
       });
@@ -427,8 +415,11 @@
               unlockState = (phase.nextLv && lv <= phase.nextLv) ? '次の解放対象' : '未解放';
             }
 
+            const dispCoord = lv === 15 ? 'E4〜F5' : coord;
+            const titlePart = labelName === dispCoord ? `<strong>${dispCoord}</strong>` : `<strong>${labelName}</strong>（${dispCoord}）`;
+
             document.getElementById('info-panel').innerHTML = `
-              <strong>${labelName}</strong>（番地: ${lv === 15 ? 'E4〜F5' : coord}・Lv.${lv}）<br>
+              ${titlePart}・Lv.${lv}<br>
               占領勢力: <strong>${FACTION_LABELS[owner]}</strong> ｜ 
               状態: <strong>${unlockState}</strong> ｜ 
               バレータウン距離: <strong>${distance}</strong>
@@ -463,7 +454,7 @@
           `最終更新: ${data.updatedAt || '不明'}${data.note ? '（' + data.note + '）' : ''}`;
       } catch (e) {
         currentOwners = { ...DEFAULT_OWNERS };
-        document.getElementById('status-bar').textContent = '初期データ表示中（12/15 1日目バトル終了時点）';
+        document.getElementById('status-bar').textContent = '初期データ表示中';
       }
       renderBoard();
     }
