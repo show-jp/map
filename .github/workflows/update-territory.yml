@@ -1,0 +1,71 @@
+name: Update Territory JSON
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: '更新メモ（例：12/17 3日目バトル終了後）'
+        required: false
+        default: ''
+      owners_json:
+        description: '占領データ（owners オブジェクトのJSON文字列）'
+        required: true
+        default: '{"A0":"sun","A1":"sun","B0":"sun","A9":"bay","A8":"bay","B9":"bay","J0":"wind","I0":"wind","J1":"wind","J9":"water","I9":"water","J8":"water"}'
+
+permissions:
+  contents: write
+
+jobs:
+  update-territory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update territory.json
+        env:
+          NOTE_INPUT: ${{ inputs.note }}
+          OWNERS_JSON_INPUT: ${{ inputs.owners_json }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const now = new Date();
+            const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+            const pad = n => String(n).padStart(2, "0");
+            const updatedAt = `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
+
+            let owners;
+            try {
+              owners = JSON.parse(process.env.OWNERS_JSON_INPUT);
+            } catch (e) {
+              console.error("Invalid JSON in owners_json:", e.message);
+              process.exit(1);
+            }
+
+            if (typeof owners !== "object" || owners === null || Array.isArray(owners)) {
+              console.error("owners_json must be a JSON object");
+              process.exit(1);
+            }
+
+            const payload = {
+              updatedAt,
+              note: process.env.NOTE_INPUT || "",
+              owners
+            };
+
+            fs.writeFileSync("territory.json", JSON.stringify(payload, null, 2) + "\n", "utf8");
+          '
+
+      - name: Commit and push territory.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add territory.json
+          if git diff --staged --quiet; then
+            echo "No changes to territory.json"
+          else
+            git commit -m "chore: update territory.json"
+            git push
+          fi
