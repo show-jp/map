@@ -11,6 +11,10 @@ on:
         description: '占領データ（owners オブジェクトのJSON文字列）'
         required: true
         default: '{"A0":"sun","A1":"sun","B0":"sun","A9":"bay","A8":"bay","B9":"bay","J0":"wind","I0":"wind","J1":"wind","J9":"water","I9":"water","J8":"water"}'
+      mission_coords:
+        description: '本日の任務地座標（JSON配列文字列 例：["C6","F0"]）'
+        required: false
+        default: '[]'
 
 permissions:
   contents: write
@@ -28,6 +32,7 @@ jobs:
         env:
           NOTE_INPUT: ${{ inputs.note }}
           OWNERS_JSON_INPUT: ${{ inputs.owners_json }}
+          MISSION_COORDS_INPUT: ${{ inputs.mission_coords }}
         run: |
           node -e '
             const fs = require("fs");
@@ -49,10 +54,24 @@ jobs:
               process.exit(1);
             }
 
+            let missionCoords = [];
+            if (process.env.MISSION_COORDS_INPUT) {
+              try {
+                const parsed = JSON.parse(process.env.MISSION_COORDS_INPUT);
+                if (Array.isArray(parsed)) {
+                  missionCoords = parsed;
+                }
+              } catch (e) {
+                console.error("Invalid JSON in mission_coords:", e.message);
+                process.exit(1);
+              }
+            }
+
             const payload = {
               updatedAt,
               note: process.env.NOTE_INPUT || "",
-              owners
+              owners,
+              missionCoords
             };
 
             fs.writeFileSync("territory.json", JSON.stringify(payload, null, 2) + "\n", "utf8");
