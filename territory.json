@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-17 01:04",
+  "updatedAt": "2026-12-17 23:33",
   "note": "",
   "owners": {
     "A0": "sun",
@@ -24,7 +24,15 @@
     "J2": "wind",
     "H9": "water",
     "I8": "water",
-    "J7": "water"
+    "J7": "water",
+    "B2": "sun",
+    "C1": "sun",
+    "B7": "bay",
+    "C8": "bay",
+    "H1": "wind",
+    "I1": "wind",
+    "I7": "water",
+    "H8": "water"
   },
   "missionCoords": []
 }
