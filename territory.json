@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19 23:25",
+  "updatedAt": "2026-12-20 13:53",
   "note": "",
   "owners": {
     "A0": "sun",
@@ -49,5 +49,7 @@
     "G9": "water",
     "J6": "water"
   },
-  "missionCoords": []
+  "missionCoords": [
+    "A5"
+  ]
 }
