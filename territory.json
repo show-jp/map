@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20 22:31",
+  "updatedAt": "2026-12-24 11:57",
   "note": "",
   "owners": {
     "A0": "sun",
@@ -40,7 +40,7 @@
     "D0": "sun",
     "E0": "sun",
     "A5": "sun",
-    "A6": "bay",
+    "A6": "sun",
     "D9": "bay",
     "I3": "wind",
     "J3": "wind",
@@ -57,9 +57,27 @@
     "J4": "water",
     "J5": "water",
     "I6": "water",
-    "G1": "wind"
+    "G1": "sun",
+    "B6": "sun",
+    "C6": "sun",
+    "C7": "sun",
+    "D7": "sun",
+    "D2": "sun",
+    "F1": "sun",
+    "F0": "sun",
+    "G2": "sun",
+    "H2": "sun",
+    "F8": "bay",
+    "G0": "wind",
+    "I4": "water",
+    "I5": "water",
+    "G7": "water",
+    "F9": "water"
   },
   "missionCoords": [
-    "A5"
+    "D7",
+    "F8",
+    "I4",
+    "H1"
   ]
 }
